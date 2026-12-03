@@ -17,6 +17,8 @@ RESOURCES = (
     'cvanalysis/resources/icons/cvanalysis.ico',
     'cvanalysis/ui/glass/PyGlass-LICENSE',
     'cvanalysis/ui/glass/PyGlass-NOTICE.md',
+    *(f'cvanalysis/resources/stepper/{direction}-{tone}{state}.png'
+      for direction in ('up', 'down') for tone in ('dark', 'light') for state in ('', '-disabled')),
 )
 
 

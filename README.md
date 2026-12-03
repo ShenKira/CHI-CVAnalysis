@@ -40,7 +40,8 @@
 - **CP 保持段与图例**：导入时若检测到保持段电流或保持时间配置，会在状态栏、日志和 CP 结果表备注中说明；未记录保持段电流本身不作为警告。容量–循环图的“显示图例”开关独立控制容量与库伦效率曲线的图例，并可分别编辑充电、放电、平均值和库伦效率的文字。内容支持 `{label}`、`{name}`、`{quantity}` 和 `{unit}`，留空使用默认文字，输入 `{ }` 隐藏该图例项。
 - **绘图预设**：日常分析、IEEE 单栏、IEEE 双栏、演示/组会、论文/学位论文；IEEE/论文样式默认 Arial，支持用户预设保存和 JSON 导入/导出。
 - **快捷绘图参数**：选择预设直接应用，不再强制弹窗；工具栏“微调当前图”可打开参数窗口，调整坐标区比例、线宽、X/Y 轴字体、图例/注释/网格、上/右边框及其刻度等，支持“应用（仅当前图）”和“保存到配置（覆盖/另存为）”。
-- **绘图区右键菜单**：可修改当前图颜色、画布比例和元素样式，或按比例适应标签页；可复制当前图像（PNG）或当前矢量图（SVG，可粘贴到 Word/PowerPoint/Illustrator 等）。在“当前图设置”的颜色页中，图形与文字色块分开选择，通过内嵌调色盘、常用色或十六进制颜色值调整。旧项目颜色覆盖继续按原有方式显示。
+- **绘图区右键菜单**：可修改当前图颜色、画布比例（含“自定义...”小数宽高比）和元素样式，或按比例适应标签页；可复制当前图像（PNG）或当前矢量图（SVG，可粘贴到 Word/PowerPoint/Illustrator 等）。在“当前图设置”的颜色页中，图形与文字色块分开选择，通过内嵌调色盘、常用色或十六进制颜色值调整。旧项目颜色覆盖继续按原有方式显示。
+- **多项目拼图**：工具 → “多项目拼图...” 先弹出「拼图排版」对话框：选择已有 `.cvlayout` 排版会自动读入它引用的项目并可就地重新定位缺失项，默认“新建排版”则选择多个 `.cvproj`（同名文件会被拒绝）。首图作为基准，比例不一致时提示并可强制忽略警告继续。加载时为每个标签页缓存普通清晰度 PNG，项目/标签页列表显示缩略图并可在右侧查看大图。拼图页支持拖动排序、空白占位、页面宽度/总宽占比、可调面板间距、统一字体线宽、强制坐标区宽高比、列数、行列优先和编号样式；每个子图可单独设置编号文字/锚点/预览内偏移，并可指定编号绝对字号。字号、刻度、图例和线宽按各项目论文布局的**目标印刷字号**绘制，不随页面宽度、总宽占比或列数缩小：调小总宽只会让图形占版面更少、文字相对更大更清楚，边距与坐标框自动重算；需要整体放大/缩小时用“字号/线宽缩放”（50–200%）。坐标轴标题与刻度标签到轴线的间距按同一插入比例补偿，和单独绘制时一致（无论文布局的面板保持软件默认值）。“保存排版”把引用的项目、面板顺序、空白占位、编号和版面参数写入独立 `.cvlayout` 文件（不写入 `.cvproj`）；重新打开时缺失或已修改的项目只提示并继续，缺失的面板会在原位置显示醒目提示框。带右侧 Y 轴的图会提示优先放在最右列。拼图图例与单独绘制使用同一套紧凑几何；打开排版后若图例放不下或编号会压住图例，会先弹窗询问是否自动更正（也可保持原设置强行绘制），选择只在本次会话生效、不写回文件。编号被移到页面外时，画布会自动向对应方向扩展以容纳编号（仅影响当次绘制，编号移回后恢复，字号和线宽仍按初始画布计算）。分析类诊断只在导入时提示一次，修改版面不会反复弹出。数值输入在回车/失焦后提交，预览在后台线程生成；导出沿用 PNG/PDF/SVG/TIFF 与 DPI 选项，并保持矢量输出和完整画布。
 - **统一画布基准**：所有预设使用 3.2 in 逻辑高度，画布宽度由宽高比计算。预览与导出共用逻辑宽高比；界面缩放只改变预览 DPI，不改变画布布局。
 - **项目与导出**：`.cvproj` 项目保存/恢复；PNG/PDF/SVG/TIFF 图像导出；PNG/TIFF 导出时可单独设置 72–1200 DPI，PDF/SVG 的矢量图元可无损缩放，DPI 只影响其中的栅格图层；分析结果 CSV 批量导出。含 LSV/I‑T 的项目使用 v3 格式，旧版程序无法打开；已有 CV/EIS/CP 项目仍可读取并保持 v2 格式。
 - **GUI 设置与设计系统**：工具 → 设置 → GUI 设置管理界面主题、缩放倍数、Liquid Glass / 实色及局部动画。主题颜色由 `themes.json` 管理，缺失时自动从内置模板创建。右侧“分析与参数”面板的控件、标签页和下拉项悬浮提示使用 Liquid Glass 浮层，系统透明关闭或高对比度时回退实色。设计 token、组件规则和扩展约定见 [DESIGN.md](DESIGN.md)。
@@ -68,7 +69,7 @@ Nuitka 打包使用 `build.bat`，入口为 `start_gui.py`；构建环境、命�
 
 ### 2.1 版本与升级
 
-- 当前版本 **v2.3.0**：Dunn v5 支持按支路的电位选区、拟合/实测 100% 基准、闭合差/残差/抵消诊断与三份 CSV 导出；CP/GCD 增加 CHI 采样网格校验、电位切换时序与 CE 范围；新增图标签重命名与论文线宽补偿。2.2.0 的 Dunn 双基准、左侧实时勾选、b 值/Trasatti、CP/GCD 完整性与 EIS 几何估计继续保留。
+- 当前版本 **v2.4.0**：新增多项目拼图、独立 `.cvlayout` 排版保存与恢复、图片比例自定义，并更新输入框、步进按钮与高缩放下的分析面板布局。2.3.0 的 Dunn v5、CP 时间轴诊断和论文线宽补偿继续保留。
 - 文本模板支持 `{value:.2f}` 等受限格式，指定精度时保留末尾零；先替换已知变量，再解析 `$...$` 数学公式和公式外的 `\n`。不执行 Python 表达式或外部 TeX。
 - 已有 v1 克隆：没有本地修改时执行 `git pull --ff-only`；有修改时先提交到自己的分支或备份，再更新；不确定时直接重新 clone。
 - 旧 GUI 已移除；v1 `config.json` 会自动迁移为 v2 配置。
@@ -84,7 +85,7 @@ Nuitka 打包使用 `build.bat`，入口为 `start_gui.py`；构建环境、命�
    - 可拖动一个或多个文件，在同一 CV/EIS/CP 分组内重新排序；勾选、循环选择和当前图的数据选择保留。绘图顺序与文件序号同步更新，顺序随项目保存。
    - 拖动树和下方详情区之间的分隔条可调整占比。
    - 左下 CV 结果和 CP / GCD 结果表中，双击文件/数据行可展开每个循环的电容、C/A、C/m、容量、库伦效率和 IR 降；再次双击收起。
-3. **每图选择数据 / 设置**：右键画布选择“本图数据与图例...”可勾选该图的文件和 Cycle、设置图例模板；也可从“工具 → 当前图数据与图例...”进入。分析与论文选项位于右下角“当前图”面板；画布右键提供样式/颜色/轴标签、预设、图片比例、复制、导出和恢复默认。
+3. **每图选择数据 / 设置**：右键画布选择“本图数据与图例...”可勾选该图的文件和 Cycle、设置图例模板；也可从“工具 → 当前图数据与图例...”进入。分析与论文选项位于右下角“当前图”面板；画布右键提供样式/颜色/轴标签、预设、图片比例（含自定义小数宽高比）、复制、导出和恢复默认。
 
 分析与绘图警告显示在非模态弹窗及底部中间的红字日志。预览、复制和导出的图像仅包含数据和图注。
 4. **设置图例模板/别名**：在数据集树右键选择“设置数据图例模板...”或“设置图例/别名...”，也可使用“工具”菜单。模板优先于别名；模板中可用 `{Alias}` 引用别名。例如：
@@ -250,7 +251,7 @@ Python 3.11+ is required. Packaging uses `build.bat` (Nuitka); see [Build.md](Bu
 ### Version and upgrade
 
 - Starting with v2.0.0, `main` contains the v2 workspace; v1 is archived in the `v1-archive` branch and tags `v1.1`, `v1.2.3`, `v1.3.0`.
-- Current release **v2.3.0** adds Dunn v5 with per-branch potential ROIs, fitted/measured 100% bases, closure/RMS/cancellation diagnostics and three CSV tables; CHI CP sampling-grid validation, potential-switch timing and CE ranges; plot-tab renaming and paper line-width compensation. The 2.2.0 Dunn dual-basis, live dataset-checkbox sync, b-value/Trasatti corrections, CP/GCD completeness and EIS geometry estimates remain.
+- Current release **v2.4.0** adds multi-project collages, independent `.cvlayout` layout files and custom image aspect ratios, and updates input controls and the high-scale analysis panel. Dunn v5, CP time-axis diagnostics and paper line-width compensation remain available.
 - Existing v1 clones without local changes can run `git pull --ff-only`; commit or back up local changes first, or simply re-clone.
 - The legacy GUI is removed; v1 `config.json` is migrated automatically.
 

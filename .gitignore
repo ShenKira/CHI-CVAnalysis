@@ -24,6 +24,7 @@ desktop.ini
 *.tmp
 *.bak
 *.cvproj
+*.cvlayout
 
 # Temporary task workspaces
 /temp/
@@ -99,6 +100,7 @@ env/
 # Local handoff notes (may contain workspace state or local data names)
 /AGENTS.md
 /.agent/
+/user_manual/
 /docs/NEW_TECHNIQUES_HANDOFF.md
 /docs/GUI_AUDIT_20261116.md
 /docs/GUI_MAINLINE_MIGRATION_PLAN.md

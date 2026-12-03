@@ -215,6 +215,9 @@ class PlotTab(QWidget):
             action.triggered.connect(
                 lambda checked=False, value=ratio: self._set_canvas_ratio(value)
             )
+        ratio_menu.addSeparator()
+        custom_action = ratio_menu.addAction("自定义...")
+        custom_action.triggered.connect(self._open_custom_canvas_ratio)
 
         fit_action = menu.addAction("按比例适应标签页")
         self._settings_fit_action = fit_action
@@ -287,6 +290,14 @@ class PlotTab(QWidget):
         store_references(self.spec.analysis_options, records)
         self.redraw()
         self.plot_changed.emit(self)
+
+    def _open_custom_canvas_ratio(self) -> None:
+        from cvanalysis.ui.dialogs.canvas_ratio_dialog import CanvasRatioDialog
+
+        ratio = self.style.figure_size[0] / max(self.style.figure_size[1], 1e-9)
+        dialog = CanvasRatioDialog(ratio, self)
+        if dialog.exec() == QDialog.Accepted:
+            self._set_canvas_ratio(dialog.ratio())
 
     def _set_canvas_ratio(self, ratio: float | None) -> None:
         overrides = dict(self.spec.overrides)

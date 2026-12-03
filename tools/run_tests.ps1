@@ -129,7 +129,8 @@ try {
                   'tests_v2/test_settings.py', 'tests_v2/test_tab_close.py',
                   'tests_v2/test_redraw_scope.py', 'tests_v2/test_text_presets.py',
                   'tests_v2/test_plot_color_panel.py', 'tests_v2/test_user_project_feedback.py',
-                  'tests_v2/test_it_y_reference.py', 'tests_v2/test_it_reference_layout.py') }
+                  'tests_v2/test_it_y_reference.py', 'tests_v2/test_it_reference_layout.py',
+                  'tests_v2/test_collage.py') }
         'Plotting' { @('tests_v2/test_plotting.py', 'tests_v2/test_paper_legend.py',
                        'tests_v2/test_safe_template_format.py', 'tests_v2/test_text_presets.py',
                        'tests_v2/test_it_reference_layout.py', 'tests_v2/test_it_y_reference.py',

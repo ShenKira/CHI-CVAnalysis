@@ -1,6 +1,6 @@
 # Windows 构建与发布
 
-当前发布版本：**2.3.0**（2026-11-27）。构建结果和验收记录见下文；历史版本的二进制与校验信息以 GitHub Release 为准。
+当前发布版本：**2.4.0**（2026-12-03）。构建结果和验收记录见下文；历史版本的二进制与校验信息以 GitHub Release 为准。
 
 当前工作区约定：仅在用户明确要求时启动 Nuitka 打包。源码测试和交接文档更新使用现有 Python 环境。本地验证构建的编号与公开发布标签分开记录。
 
@@ -14,19 +14,31 @@
 ```powershell
 # 可指定另一套已安装依赖和 Nuitka 的 Python
 $env:CVANALYSIS_PYTHON = 'C:\path\to\env\python.exe'
-cmd /c build.bat 2.3.0 all
+cmd /c build.bat 2.4.0 all
 # 也可分别使用 standalone / onefile
 ```
 
-`build.bat` 默认版本为 2.3.0，先构建 StandAlone，再构建 OneFile。它自动把所选 Python 环境的 `Library/bin` 等目录加入 PATH，使用 MSVC、禁用 LTO，OneFile 不压缩。构建日志建议保存到被忽略的 `build_cache/logs/`。
+`build.bat` 默认版本为 2.4.0，先构建 StandAlone，再构建 OneFile。它自动把所选 Python 环境的 `Library/bin` 等目录加入 PATH，使用 MSVC、禁用 LTO，OneFile 不压缩。构建日志建议保存到被忽略的 `build_cache/logs/`。
 
 ## 产物与资源
 
-- StandAlone：`CVAnalysis_StandAlone_v2.3.0/start_gui.dist/`，必须整体分发，不能只复制 EXE。
-- OneFile：`CVAnalysis_OneFile_v2.3.0/CVAnalysis_v2.3.0.exe`，启动时解压至系统临时目录的独立子目录。
+- StandAlone：`CVAnalysis_StandAlone_v2.4.0/start_gui.dist/`，必须整体分发，不能只复制 EXE。
+- OneFile：`CVAnalysis_OneFile_v2.4.0/CVAnalysis_v2.4.0.exe`，启动时解压至系统临时目录的独立子目录。
 - 发布附件：StandAlone ZIP、OneFile EXE、`SHA256SUMS.txt`。GitHub 自动提供对应标签的源码 ZIP / tar.gz。
 - 两种模式均嵌入 `cvanalysis/resources/icons/cvanalysis.ico`，并包含主题模板、图标源文件与 PyGlass MIT 许可/改编声明。
 - EXE 未进行代码签名。分发与运行不要求修改系统防护设置。
+
+## v2.4.0 构建验证
+
+- 开发 Python 3.13.9 完整回归 659 passed / 263.17 s，打包 Python 3.11.14 完整回归 659 passed / 267.29 s，退出码均为 0。
+- 受限沙箱内 Nuitka 的 DLL 依赖扫描失败，本机环境重试后两种构建均通过。两种 EXE 在本机隔离配置下离屏启动，分别保持运行 15 秒和 30 秒。OneFile 使用工作区隔离临时目录。启动检查结束后关闭了本次启动的进程。
+- 两种 EXE 的 Windows 文件版本为 `2.4.0.0`，均包含 1 个图标组和 10 个图标条目。StandAlone ZIP 内 1047 个构建文件已逐一核对 SHA-256，主题、图标和步进箭头资源已包含，未包含内部手册和运行时配置。真实桌面跨屏及签名验收仍未完成。
+
+| 产物 | 字节数 | SHA256 |
+|---|---:|---|
+| StandAlone EXE | 131795456 | `043489b10b4ba35e9e8b758f68c31edb58eabb8f18aebebc7700dabff759e90` |
+| StandAlone ZIP | 126288676 | `e0943d712590084d0aa2dc1da59bf1aa3de06a9f179f0d58d3b0d9343e7e5676` |
+| OneFile EXE | 341726208 | `6a1394ca54742bead46c6a61b387ffa7f040469a4dbfe7ff8f0ed83b87e3b98b` |
 
 ## v2.3.0 正式发布验证
 

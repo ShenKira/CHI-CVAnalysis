@@ -15,6 +15,7 @@ from PySide6.QtGui import QColor, QCursor, QImage, QPainter, QPainterPath, QPale
 from PySide6.QtWidgets import QApplication, QAbstractButton, QComboBox, QDialogButtonBox, QFrame, QGraphicsDropShadowEffect, QListView, QMenu, QMenuBar, QSizePolicy, QStyle, QStyleOptionTab, QStylePainter, QTabWidget, QToolButton, QWidget
 from shiboken6 import isValid
 from cvanalysis.ui.theme import theme_color
+from cvanalysis.ui.tokens import UiTokens
 from cvanalysis.ui.glass.material import GlassMaterial, GlassRenderer, GlassStyle, paint_glass
 
 
@@ -29,9 +30,13 @@ def _rgba(role, alpha):
     return f"rgba({color.red()},{color.green()},{color.blue()},{color.alpha()})"
 
 
+def _capsule_radius(rect):
+    return max(0.0, min(rect.width(), rect.height()) / 2.0)
+
+
 class LightOverlay(QWidget):
     """Transparent, non-interactive specular layer above a native control."""
-    def __init__(self, target):
+    def __init__(self, target, control_radius):
         super().__init__(target)
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.setAttribute(Qt.WA_TranslucentBackground)
@@ -43,27 +48,21 @@ class LightOverlay(QWidget):
         self.press_goal = 0.0
         self.paint_samples = None
         self.is_combo = isinstance(target, QComboBox)
+        self.control_radius = control_radius
         self.setGeometry(target.rect())
         self.show()
 
     def paintEvent(self, event):
-        # Qt builds without an SVG image plugin still need a visible dropdown
-        # affordance. This child never receives mouse or keyboard input.
+        capsule = bool(self.parentWidget().property("pill"))
         if self.is_combo:
-            arrow = QPainter(self)
-            arrow.setRenderHint(QPainter.Antialiasing)
+            painter = QPainter(self)
+            painter.setRenderHint(QPainter.Antialiasing)
             rim = QRectF(self.rect()).adjusted(1.5, 1.5, -1.5, -1.5)
-            arrow.setBrush(Qt.NoBrush)
-            arrow.setPen(QPen(_tone("surface", 180), 1))
-            arrow.drawRoundedRect(rim, min(8.0, rim.height() / 2), min(8.0, rim.height() / 2))
-            arrow.setPen(QPen(_tone("text_secondary", 255), 1.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
-            x, y = self.width() - 12, self.height() / 2 - 1
-            path = QPainterPath()
-            path.moveTo(x - 4, y - 2)
-            path.lineTo(x, y + 2)
-            path.lineTo(x + 4, y - 2)
-            arrow.drawPath(path)
-            arrow.end()
+            rim_radius = min(max(0.0, self.control_radius - 1.5), _capsule_radius(rim))
+            painter.setBrush(Qt.NoBrush)
+            painter.setPen(QPen(_tone("surface", 180), 1))
+            painter.drawRoundedRect(rim, rim_radius, rim_radius)
+            painter.end()
         if self.intensity < .01:
             return
         started = perf_counter()
@@ -72,7 +71,9 @@ class LightOverlay(QWidget):
         # Flex the luminous rim within the control's unchanged hit target.
         rect = QRectF(self.rect()).adjusted(1 - self.press, 1 + self.press,
                                            -1 + self.press, -1 - self.press)
-        radius = min(10.0, rect.height() / 2)
+        radius = _capsule_radius(rect)
+        if not capsule:
+            radius = min(max(0.0, self.control_radius - 1), radius)
         outer = QPainterPath()
         outer.addRoundedRect(rect, radius, radius)
         painter.save()
@@ -102,6 +103,7 @@ class PointerLights(QObject):
         super().__init__(window)
         self.mode = "balanced"
         self.animations = True
+        self.control_radius = UiTokens.from_scale(1.0).radius_control
         self.overlays = {}
         self.timer = QTimer(self)
         self.timer.setInterval(16)
@@ -114,7 +116,7 @@ class PointerLights(QObject):
     def attach(self, widget):
         if widget in self.overlays:
             return
-        overlay = LightOverlay(widget)
+        overlay = LightOverlay(widget, self.control_radius)
         overlay.setVisible(self.mode != "solid")
         overlay.paint_samples = self.paint_samples
         self.overlays[widget] = overlay
@@ -122,13 +124,16 @@ class PointerLights(QObject):
         widget.setMouseTracking(True)
         widget.installEventFilter(self)
 
-    def set_mode(self, mode):
+    def set_mode(self, mode, *, control_radius=None):
         self.mode = mode
+        if control_radius is not None:
+            self.control_radius = control_radius
         self.timer.stop()
         for widget, overlay in list(self.overlays.items()):
             if isValid(widget) and isValid(overlay):
                 overlay.goal = overlay.intensity = 0.0
                 overlay.press = overlay.press_goal = 0.0
+                overlay.control_radius = self.control_radius
                 overlay.setVisible(mode != "solid")
                 overlay.update()
 
@@ -980,22 +985,26 @@ class LiquidTabs(QObject):
         bounds = QRectF(bar.rect()).adjusted(.5, 1, -.5, -1)
         painter.setPen(QPen(_tone("surface", 198), 1))
         painter.setBrush(_tone("surface", 72))
-        radius = min(bounds.height() / 2, 20)
+        radius = _capsule_radius(bounds)
         painter.drawRoundedRect(bounds, radius, radius)
         painter.setPen(QPen(_tone("border_control", 65), .8))
         painter.setBrush(Qt.NoBrush)
-        painter.drawRoundedRect(bounds.adjusted(1.2, 1.2, -1.2, -1.2), max(1, radius - 1), max(1, radius - 1))
+        inner_bounds = bounds.adjusted(1.2, 1.2, -1.2, -1.2)
+        inner_radius = _capsule_radius(inner_bounds)
+        painter.drawRoundedRect(inner_bounds, inner_radius, inner_radius)
         if not self.animation.state() == QVariantAnimation.Running:
             self.current = self._rect(bar.currentIndex())
         if not self.current.isEmpty():
             lens = QRectF(self.current)
             painter.setPen(QPen(_tone("surface", 238), 1.1))
             painter.setBrush(_tone("primary", 76))
-            lens_radius = min(lens.height() / 2, 18)
+            lens_radius = _capsule_radius(lens)
             painter.drawRoundedRect(lens, lens_radius, lens_radius)
             painter.setPen(QPen(_tone("primary", 62), .8))
             painter.setBrush(Qt.NoBrush)
-            painter.drawRoundedRect(lens.adjusted(1.3, 1.3, -1.3, -1.3), max(1, lens_radius - 1), max(1, lens_radius - 1))
+            inner_lens = lens.adjusted(1.3, 1.3, -1.3, -1.3)
+            inner_radius = _capsule_radius(inner_lens)
+            painter.drawRoundedRect(inner_lens, inner_radius, inner_radius)
             if self.hover:
                 painter.save()
                 shape = QPainterPath()
@@ -1011,7 +1020,7 @@ class LiquidTabs(QObject):
             hover_rect = self._rect(self.hover_index)
             if not hover_rect.isEmpty():
                 shape = QPainterPath()
-                hover_radius = min(hover_rect.height() / 2, 18)
+                hover_radius = _capsule_radius(hover_rect)
                 shape.addRoundedRect(hover_rect, hover_radius, hover_radius)
                 painter.save()
                 painter.setClipPath(shape)
@@ -1029,7 +1038,8 @@ class LiquidTabs(QObject):
             focus = self.current.adjusted(1.5, 1.5, -1.5, -1.5)
             painter.setPen(QPen(_tone("focus", 210), 1.5))
             painter.setBrush(Qt.NoBrush)
-            painter.drawRoundedRect(focus, 6, 6)
+            focus_radius = _capsule_radius(focus)
+            painter.drawRoundedRect(focus, focus_radius, focus_radius)
         for index in range(bar.count()):
             option = QStyleOptionTab()
             bar.initStyleOption(option, index)

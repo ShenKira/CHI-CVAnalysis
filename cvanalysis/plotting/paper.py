@@ -61,13 +61,26 @@ def compensate_paper_linewidths(figure, layout, style):
     factor = paper_linewidth_factor(layout, style)
     if factor == 1.0:
         return
-    tick_lines = set()
+    # Tick widths are recomputed from the style, not scaled from whatever the
+    # renderer left behind, so the paper target width stays authoritative.
     for ax in figure.axes:
         ax.tick_params(axis="both", which="major", width=style.tick_width * factor)
         ax.tick_params(axis="both", which="minor", width=max(.4, style.tick_width * .6) * factor)
+    scale_figure_strokes(figure, factor, scale_ticks=False)
+
+
+def scale_figure_strokes(figure, factor, *, scale_ticks: bool = True):
+    """Multiply every rendered stroke width by an explicit factor."""
+    if not math.isfinite(float(factor)) or factor == 1.0:
+        return
+    tick_lines = set()
+    for ax in figure.axes:
         for axis in (ax.xaxis, ax.yaxis):
             for tick in (*axis.get_major_ticks(), *axis.get_minor_ticks()):
-                tick_lines.update((id(tick.tick1line), id(tick.tick2line)))
+                for tick_line in (tick.tick1line, tick.tick2line):
+                    tick_lines.add(id(tick_line))
+                    if scale_ticks:
+                        tick_line.set_markeredgewidth(tick_line.get_markeredgewidth() * factor)
     artists = figure.findobj()
     seen = set()
     for artist in artists:
@@ -176,6 +189,20 @@ def _unique_legend_items(axes):
     return handles, labels
 
 
+# Compact legend geometry used by the final-layout pass of a single plot.  The
+# collage draws panels without that pass, so it must reuse these numbers
+# explicitly; matplotlib's own defaults are much larger and make a top legend
+# overlap the data in a smaller axes frame.
+PANEL_LEGEND_GEOMETRY = {
+    "handlelength": 1.4,
+    "handletextpad": 0.45,
+    "columnspacing": 0.9,
+    "labelspacing": 0.25,
+    "borderpad": 0.15,
+    "borderaxespad": 0.0,
+}
+
+
 def _make_legend(
     figure,
     handles,
@@ -192,12 +219,7 @@ def _make_legend(
         fontsize=style.legend_size,
         frameon=False,
         ncols=ncols,
-        handlelength=1.4,
-        handletextpad=0.45,
-        columnspacing=0.9,
-        labelspacing=0.25,
-        borderpad=0.15,
-        borderaxespad=0.0,
+        **PANEL_LEGEND_GEOMETRY,
     )
     if axis is not None:
         kwargs = {}
@@ -217,6 +239,55 @@ def _make_legend(
     remember_legend_sources(legend, handles, labels)
     style.style_legend(legend)
     return legend
+
+
+def make_panel_legend(
+    figure,
+    handles,
+    labels,
+    style,
+    *,
+    ncols,
+    axis=None,
+    loc="best",
+    anchor=None,
+    bbox_transform=None,
+):
+    """Create one panel legend with the single-plot paper geometry.
+
+    Shared by the single-figure final layout and the collage so both paths
+    produce the same padding, handle and column spacing.
+    """
+    return _make_legend(
+        figure,
+        handles,
+        labels,
+        style,
+        ncols=ncols,
+        axis=axis,
+        loc=loc,
+        anchor=anchor,
+        bbox_transform=bbox_transform,
+    )
+
+
+def legend_fits_inside_axes(legend, axes, renderer, *, width_fraction=0.94) -> bool:
+    """True when a legend stays inside its axes frame in display coordinates.
+
+    The single-plot path uses figure-fraction positions; the collage only has
+    sub-figure axes, so this display-space variant mirrors ``_legend_inside_axes``
+    for callers that cannot address the figure fraction directly.
+    """
+    legend_box = legend.get_window_extent(renderer)
+    axes_box = axes.get_window_extent(renderer)
+    epsilon = 1e-6
+    return (
+        legend_box.x0 >= axes_box.x0 - epsilon
+        and legend_box.x1 <= axes_box.x1 + epsilon
+        and legend_box.y0 >= axes_box.y0 - epsilon
+        and legend_box.y1 <= axes_box.y1 + epsilon
+        and legend_box.width <= axes_box.width * width_fraction
+    )
 
 
 def _legend_column_key(figure, labels, style, *, axis, loc, anchor, usable_width_fraction):

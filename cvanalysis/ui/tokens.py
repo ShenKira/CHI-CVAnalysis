@@ -80,3 +80,23 @@ class UiTokens:
 
     def scaled(self, value: int | float, *, minimum: int = 1) -> int:
         return max(minimum, int(round(float(value) * self.scale)))
+
+    @property
+    def radius_control(self) -> int:
+        return min(self.scaled(9, minimum=6), self.control_height // 2)
+
+    @property
+    def radius_compact(self) -> int:
+        return self.scaled(6, minimum=5)
+
+    @property
+    def radius_group(self) -> int:
+        return self.scaled(14, minimum=10)
+
+    @property
+    def stepper_width(self) -> int:
+        return self.scaled(28, minimum=24)
+
+    @property
+    def cv_numeric_width(self) -> int:
+        return self.scaled(118, minimum=106)

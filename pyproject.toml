@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cvanalysis"
-version = "2.3.0"
+version = "2.4.0"
 description = "Layered electrochemical CV/EIS/CP analysis workspace"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -32,7 +32,7 @@ cvanalysis = "cvanalysis.ui.app:run"
 include = ["cvanalysis*"]
 
 [tool.setuptools.package-data]
-"cvanalysis" = ["default_themes.json", "resources/icons/*.ico"]
+"cvanalysis" = ["default_themes.json", "resources/icons/*.ico", "resources/stepper/*.png"]
 "cvanalysis.ui.glass" = ["PyGlass-LICENSE", "PyGlass-NOTICE.md"]
 
 [tool.pytest.ini_options]

@@ -830,7 +830,7 @@ def draw_cap_scan(
     set_axis_display_units(ax, x=("V/s", 1.0), y=(unit, factor))
     _title(ax, style, safe_format(spec.title, {}) or plot_text(spec, "title.cv_cap_scan"))
     if style.legend and spec.show_legend:
-        legend = ax.legend(loc=style.legend_location, fontsize=style.legend_size, frameon=style.legend_frame, shadow=style.legend_shadow)
+        legend = ax.legend(loc=style.legend_location, fontsize=style.legend_size, frameon=style.legend_frame, shadow=style.legend_shadow, ncol=style.legend_columns)
         style.style_legend(legend)
     _finish(figure, style, spec)
     return warnings
@@ -896,7 +896,7 @@ def draw_current_scan(
     set_axis_display_units(ax, x=("V/s", 1.0), y=(unit, factor))
     _title(ax, style, safe_format(spec.title, {}) or plot_text(spec, "title.cv_current_scan", target=target))
     if style.legend and spec.show_legend:
-        legend = ax.legend(loc=style.legend_location, fontsize=style.legend_size, frameon=style.legend_frame, shadow=style.legend_shadow)
+        legend = ax.legend(loc=style.legend_location, fontsize=style.legend_size, frameon=style.legend_frame, shadow=style.legend_shadow, ncol=style.legend_columns)
         style.style_legend(legend)
     _finish(figure, style, spec)
     return warnings
@@ -977,7 +977,7 @@ def draw_b_value(
         ]
         _annotate(ax, style, "\n".join(line for line in lines if line))
     if style.legend and spec.show_legend:
-        legend = ax.legend(loc=style.legend_location, fontsize=style.legend_size, frameon=style.legend_frame, shadow=style.legend_shadow)
+        legend = ax.legend(loc=style.legend_location, fontsize=style.legend_size, frameon=style.legend_frame, shadow=style.legend_shadow, ncol=style.legend_columns)
         style.style_legend(legend)
     _finish(figure, style, spec)
     return warnings
@@ -1055,7 +1055,7 @@ def draw_contribution(
         ]
         _annotate(ax, style, "\n".join(line for line in lines if line))
     if style.legend and spec.show_legend:
-        legend = ax.legend(loc=style.legend_location, fontsize=style.legend_size, frameon=style.legend_frame, shadow=style.legend_shadow)
+        legend = ax.legend(loc=style.legend_location, fontsize=style.legend_size, frameon=style.legend_frame, shadow=style.legend_shadow, ncol=style.legend_columns)
         style.style_legend(legend)
     _finish(figure, style, spec)
     return warnings
@@ -1121,7 +1121,7 @@ def draw_trasatti(
                                        pct=result.capacitive_fraction_low_rate * 100, rate=min(result.scan_rates)))
         _annotate(ax, style, "\n".join(line for line in lines if line))
     if style.legend and spec.show_legend:
-        legend = ax.legend(loc=style.legend_location, fontsize=style.legend_size, frameon=style.legend_frame, shadow=style.legend_shadow)
+        legend = ax.legend(loc=style.legend_location, fontsize=style.legend_size, frameon=style.legend_frame, shadow=style.legend_shadow, ncol=style.legend_columns)
         style.style_legend(legend)
     _finish(figure, style, spec)
     return warnings
@@ -1239,6 +1239,7 @@ def draw_contribution_vs_rate(
             fontsize=style.legend_size,
             frameon=style.legend_frame,
             shadow=style.legend_shadow,
+            ncol=style.legend_columns,
         )
         style.style_legend(legend)
     _finish(figure, style, spec)

@@ -9,6 +9,7 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("CVANALYSIS_DISABLE_SAVE_PROMPTS", "1")
+os.environ.setdefault("CVANALYSIS_DISABLE_COLLAGE_PROMPTS", "1")
 
 import matplotlib
 

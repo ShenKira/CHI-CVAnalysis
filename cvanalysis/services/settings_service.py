@@ -54,7 +54,9 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "app": {
         "language": "zh_CN",
         "recent_projects": [],
+        "recent_collage_layouts": [],
         "last_directory": "",
+        "last_collage_directory": "",
     },
     "analysis": {
         "area_cm2": None,
@@ -416,7 +418,16 @@ class SettingsService:
         app["recent_projects"] = [
             value for value in recent if isinstance(value, str)
         ] if isinstance(recent, list) else []
+        recent_layouts = app.get("recent_collage_layouts")
+        app["recent_collage_layouts"] = (
+            [value for value in recent_layouts if isinstance(value, str)][:10]
+            if isinstance(recent_layouts, list)
+            else []
+        )
         app["last_directory"] = _as_path_text(app.get("last_directory"), "")
+        app["last_collage_directory"] = _as_path_text(
+            app.get("last_collage_directory"), ""
+        )
 
         analysis = settings["analysis"]
         area = analysis.get("area_cm2")

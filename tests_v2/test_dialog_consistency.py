@@ -3,6 +3,8 @@ from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QApplication, QDialogButtonBox
 
 from cvanalysis.services.settings_service import SettingsService
+from cvanalysis.ui.dialogs.canvas_ratio_dialog import CanvasRatioDialog
+from cvanalysis.ui.dialogs.collage_entry_dialog import CollageEntryDialog
 from cvanalysis.ui.dialogs.it_reference_dialog import ItReferenceManagerDialog, ItReferenceSettingsDialog
 from cvanalysis.ui.dialogs.legend_dialog import LegendAliasDialog, LegendTemplateDialog
 from cvanalysis.ui.dialogs.text_preset_dialog import TextPresetEditorDialog
@@ -18,7 +20,9 @@ def test_edit_dialogs_keep_primary_actions_visible(tmp_path, synthetic_cv_runs):
     unit = {"label": "A", "factor": 1., "dimension": "current"}
     dialogs = [LegendTemplateDialog([run]), LegendAliasDialog(run),
                ItReferenceSettingsDialog(unit), ItReferenceManagerDialog([], unit),
-               TextPresetEditorDialog(SettingsService(tmp_path / "settings.json"), "default")]
+               TextPresetEditorDialog(SettingsService(tmp_path / "settings.json"), "default"),
+               CanvasRatioDialog(4.0 / 3.0),
+               CollageEntryDialog(SettingsService(tmp_path / "collage.json"))]
     try:
         for dialog in dialogs:
             dialog.resize(max(500, dialog.minimumWidth()), max(460, dialog.minimumHeight()))

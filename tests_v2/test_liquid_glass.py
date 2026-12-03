@@ -391,7 +391,7 @@ def test_result_tab_lens_handles_rapid_switch_and_resize(window):
 def test_eis_frequency_reset_stays_inside_its_row(window):
     window.analysis_panel.analysis_tabs.setCurrentIndex(1)
     QApplication.processEvents()
-    page = window.analysis_panel.analysis_tabs.widget(1)
+    page = window.analysis_panel.analysis_page(1)
     row = page.layout().itemAt(0).layout()
     reset = next(button for button in page.findChildren(QPushButton) if button.text() == "重置")
     assert reset.geometry().right() <= row.geometry().right()

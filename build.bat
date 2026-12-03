@@ -6,11 +6,11 @@ REM ---------------------------------------------------------------------------
 REM CVAnalysis v2 build script
 REM
 REM Usage:
-REM   build.bat                    -> build StandAlone + OneFile for 2.3.0
-REM   build.bat 2.3.0              -> build another version
-REM   build.bat 2.3.0 all          -> build StandAlone + OneFile
-REM   build.bat 2.3.0 standalone   -> build StandAlone only
-REM   build.bat 2.3.0 onefile      -> build OneFile only
+REM   build.bat                    -> build StandAlone + OneFile for 2.4.0
+REM   build.bat 2.4.0              -> build the specified version
+REM   build.bat 2.4.0 all          -> build StandAlone + OneFile
+REM   build.bat 2.4.0 standalone   -> build StandAlone only
+REM   build.bat 2.4.0 onefile      -> build OneFile only
 REM
 REM Optional:
 REM   set CVANALYSIS_PYTHON=C:\path\to\env\python.exe
@@ -23,7 +23,7 @@ REM ---------------------------------------------------------------------------
 cd /d "%~dp0"
 
 set "APP_VERSION=%~1"
-if "%APP_VERSION%"=="" set "APP_VERSION=2.3.0"
+if "%APP_VERSION%"=="" set "APP_VERSION=2.4.0"
 set "APP_VERSION=%APP_VERSION: =%"
 if /i "%APP_VERSION:~0,1%"=="v" set "APP_VERSION=%APP_VERSION:~1%"
 
@@ -110,6 +110,7 @@ set "DLL_CACHE_OPTION="
 REM savefig(format="svg") loads this backend by name when copying vector plots.
 set "COMMON_OPTIONS=%COMMON_OPTIONS% --include-module=matplotlib.backends.backend_svg"
 set "COMMON_OPTIONS=%COMMON_OPTIONS% --windows-icon-from-ico="%APP_ICON%" --include-data-files=cvanalysis/resources/icons/cvanalysis.ico=cvanalysis/resources/icons/cvanalysis.ico"
+set "COMMON_OPTIONS=%COMMON_OPTIONS% --include-data-dir=cvanalysis/resources/stepper=cvanalysis/resources/stepper"
 if /i "%CVANALYSIS_FORCE_DLL_CACHE%"=="1" set "DLL_CACHE_OPTION=--force-dll-dependency-cache-update"
 
 if /i not "%BUILD_MODE%"=="onefile" (

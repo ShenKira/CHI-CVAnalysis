@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 from cvanalysis.analysis.fitting import available_models
 from cvanalysis.domain.models import CPRun, CVRun, Dataset, EISRun, SweepRun
 from cvanalysis.ui.theme import apply_button_role, apply_theme_role
+from cvanalysis.ui.tokens import UiTokens
 
 
 class AnalysisPanel(QWidget):
@@ -44,6 +45,7 @@ class AnalysisPanel(QWidget):
         self._display_kind = None
         self._loading = False
         self._build_ui()
+        self.set_ui_scale(1.0)
         self.set_concat_existing_enabled(
             False, "工作区尚未加载 CP 数据；请先用“导入数据文件”导入 CP 文件"
         )
@@ -78,7 +80,6 @@ class AnalysisPanel(QWidget):
         self.target_spin.setDecimals(4)
         self.target_spin.setSingleStep(0.1)
         self.target_spin.setSuffix(" V")
-        self.target_spin.setMinimumWidth(80)
         self.target_spin.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
         self.target_spin.setToolTip(
             "固定电位电流和 b 值分析使用的目标电位。"
@@ -89,7 +90,6 @@ class AnalysisPanel(QWidget):
         self.scan_rate_spin.setRange(1e-9, 1e9)
         self.scan_rate_spin.setDecimals(6)
         self.scan_rate_spin.setSuffix(" V/s")
-        self.scan_rate_spin.setMinimumWidth(80)
         self.scan_rate_spin.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
         self.scan_rate_spin.setToolTip(
             "Dunn 电流分解使用的扫描速率。"
@@ -131,6 +131,7 @@ class AnalysisPanel(QWidget):
         cv_layout = QVBoxLayout(cv_group)
         cv_layout.setSpacing(6)
         cv_form = QFormLayout()
+        cv_form.setRowWrapPolicy(QFormLayout.WrapLongRows)
         cv_form.addRow("目标电位:", self.target_spin)
         cv_form.addRow("分解扫速:", self.scan_rate_spin)
         cv_layout.addLayout(cv_form)
@@ -277,14 +278,12 @@ class AnalysisPanel(QWidget):
         cp_layout.addWidget(concat_existing_button)
         cp_layout.addStretch(1)
 
-        options_widget = QWidget()
-        options_layout = QVBoxLayout(options_widget)
-        options_layout.setContentsMargins(0, 0, 0, 0)
-        options_layout.setSpacing(6)
         self.analysis_tabs = QTabWidget()
         self.analysis_tabs.setDocumentMode(True)
         self.analysis_tabs.setElideMode(Qt.ElideRight)
         self.analysis_tabs.setUsesScrollButtons(True)
+        self.analysis_tabs.tabBar().setProperty("compactTabs", True)
+        self._analysis_pages = []
         lsv_group = QGroupBox("LSV 线性扫描")
         lsv_layout = QVBoxLayout(lsv_group)
         lsv_button = QPushButton("绘制 LSV 电流-电位")
@@ -309,22 +308,33 @@ class AnalysisPanel(QWidget):
             ("I-T", "电流-时间曲线", it_group),
             ("显示", "通用显示选项", common_group),
         ):
-            index = self.analysis_tabs.addTab(page, label)
+            # Only this page's minimum width affects its scroll area. A wide
+            # CP form must not cut off the CV stepper or the shared tab bar.
+            content = QWidget()
+            page_layout = QVBoxLayout(content)
+            page_layout.setContentsMargins(0, 0, 0, 0)
+            page_layout.addWidget(page)
+            page_layout.addStretch(1)
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QFrame.NoFrame)
+            scroll.setWidget(content)
+            self._analysis_pages.append(page)
+            index = self.analysis_tabs.addTab(scroll, label)
             self.analysis_tabs.setTabToolTip(index, tooltip)
-        options_layout.addWidget(self.analysis_tabs)
-        options_layout.addStretch(1)
-
-        self.options_scroll = QScrollArea()
-        self.options_scroll.setWidgetResizable(True)
-        self.options_scroll.setFrameShape(QFrame.NoFrame)
-        self.options_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        self.options_scroll.setWidget(options_widget)
-
-        layout.addWidget(self.options_scroll, stretch=1)
+        layout.addWidget(self.analysis_tabs, stretch=1)
 
         self.freq_low_edit.textChanged.connect(self._emit_frequency_options)
         self.freq_high_edit.textChanged.connect(self._emit_frequency_options)
         self.fit_model_combo.currentIndexChanged.connect(self._emit_options)
+
+    def analysis_page(self, index: int) -> QGroupBox:
+        return self._analysis_pages[index]
+
+    def set_ui_scale(self, scale: float) -> None:
+        width = UiTokens.from_scale(scale).cv_numeric_width
+        self.target_spin.setMinimumWidth(width)
+        self.scan_rate_spin.setMinimumWidth(width)
 
     def set_concat_existing_enabled(self, enabled: bool, tooltip: str | None = None) -> None:
         """Keep the direct-concat entry aligned with the current tree scope."""

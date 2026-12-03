@@ -38,7 +38,7 @@ def _finish_layout(figure: Figure, spec: PlotSpec, style: PlotStyle) -> None:
         fit_standard_legends(figure, spec, style)
 
 
-def render_plot(
+def _render_plot_content(
     figure: Figure,
     dataset: Dataset,
     spec: PlotSpec,
@@ -48,15 +48,15 @@ def render_plot(
     fits: dict[str, EISFitResult] | None = None,
     metrics: dict[str, EISMetrics] | None = None,
     text_values: dict | None = None,
-) -> list[str]:
-    """Draw a plot into an existing figure and return warnings."""
+) -> tuple[list[str], bool, PlotStyle]:
+    """Draw one panel and apply plot-local options without global final layout."""
     color_overrides = spec.analysis_options.get("color_overrides")
     role_color_overrides = spec.analysis_options.get("color_overrides_by_role")
     if not spec.kind.startswith(("cv_", "eis_", "cp_", "lsv_", "it_")):
         figure.clear()
         figure.add_subplot(111).set_axis_off()
         apply_color_overrides(figure, color_overrides, role_color_overrides)
-        return [f"未知绘图类型: {spec.kind}"]
+        return [f"未知绘图类型: {spec.kind}"], False, style
 
     figure._defer_final_layout = True
     try:
@@ -116,7 +116,7 @@ def render_plot(
             for ax in figure.axes for line in ax.lines
         )
     if blank_legend:
-        for legend in list(figure.legends):
+        for legend in list(getattr(figure, "legends", ())):
             legend.remove()
         for ax in figure.axes:
             legend = ax.get_legend()
@@ -125,6 +125,63 @@ def render_plot(
     layout_style = style
     if spec.kind == "cp_capacity" and spec.show_legend and not style.legend:
         layout_style = style.with_overrides({"legend": True})
+    return warnings, blank_legend, layout_style
+
+
+def render_panel(
+    figure: Figure,
+    dataset: Dataset,
+    spec: PlotSpec,
+    style: PlotStyle,
+    *,
+    color_config: dict | None = None,
+    fits: dict[str, EISFitResult] | None = None,
+    metrics: dict[str, EISMetrics] | None = None,
+    text_values: dict | None = None,
+) -> list[str]:
+    """Render one plot into a panel container without whole-figure layout.
+
+    The container may be a regular Figure (for tests) or a Matplotlib
+    SubFigure.  Geometry and shared finalization are the caller's
+    responsibility so several panels can share one aligned page.
+    """
+    warnings, _, _ = _render_plot_content(
+        figure,
+        dataset,
+        spec,
+        style,
+        color_config=color_config,
+        fits=fits,
+        metrics=metrics,
+        text_values=text_values,
+    )
+    return list(dict.fromkeys(warnings))
+
+
+def render_plot(
+    figure: Figure,
+    dataset: Dataset,
+    spec: PlotSpec,
+    style: PlotStyle,
+    *,
+    color_config: dict | None = None,
+    fits: dict[str, EISFitResult] | None = None,
+    metrics: dict[str, EISMetrics] | None = None,
+    text_values: dict | None = None,
+) -> list[str]:
+    """Draw a plot into an existing figure and return warnings."""
+    warnings, blank_legend, layout_style = _render_plot_content(
+        figure,
+        dataset,
+        spec,
+        style,
+        color_config=color_config,
+        fits=fits,
+        metrics=metrics,
+        text_values=text_values,
+    )
+    color_overrides = spec.analysis_options.get("color_overrides")
+    role_color_overrides = spec.analysis_options.get("color_overrides_by_role")
     _finish_layout(figure, replace(spec, show_legend=False) if blank_legend else spec, layout_style)
     apply_rebuilt_legend_text_overrides(figure, color_overrides, role_color_overrides)
     compensate_paper_linewidths(figure, spec.paper_layout, style)
@@ -194,6 +251,7 @@ def export_figure(
     style: PlotStyle,
     *,
     format: str | None = None,
+    full_canvas: bool = False,
 ) -> Path:
     output = Path(path)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -203,7 +261,7 @@ def export_figure(
         "facecolor": figure.get_facecolor(),
         "format": fmt,
     }
-    if style.save_bbox_inches and not getattr(figure, "_paper_layout_enabled", False):
+    if not full_canvas and style.save_bbox_inches and not getattr(figure, "_paper_layout_enabled", False):
         save_kwargs["bbox_inches"] = "tight"
     figure.savefig(output, **save_kwargs)
     return output

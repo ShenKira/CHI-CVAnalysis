@@ -7,12 +7,13 @@ from matplotlib.figure import Figure
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QColor, QGuiApplication
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDoubleSpinBox
+from PySide6.QtWidgets import QApplication, QDialog, QDoubleSpinBox
 
 from cvanalysis.domain.models import Dataset
 from cvanalysis.plotting.colors import apply_color_overrides, detect_figure_color_groups, detect_figure_colors
 from cvanalysis.plotting.presets import BUILTIN_PRESETS
 from cvanalysis.plotting.spec import PlotSpec
+from cvanalysis.ui.dialogs.canvas_ratio_dialog import CanvasRatioDialog
 from cvanalysis.ui.dialogs.plot_inspector_dialog import PlotInspectorDialog
 from cvanalysis.ui.main_window import MainWindow
 from cvanalysis.ui.widgets.plot_color_panel import PlotColorPanel
@@ -275,7 +276,9 @@ def test_plot_context_menu_ratio_and_fit_to_tab(synthetic_cv_runs):
     assert "图片比例" in labels
     assert "按比例适应标签页" in labels
     ratio_menu = next(action.menu() for action in menu.actions() if action.text() == "图片比例")
-    assert [action.text() for action in ratio_menu.actions()] == ["保持预设", "1:1", "5:4", "4:3", "16:9"]
+    assert [action.text() for action in ratio_menu.actions()] == [
+        "保持预设", "1:1", "5:4", "4:3", "16:9", "", "自定义..."
+    ]
 
     tab.resize(640, 520)
     tab.show()
@@ -304,6 +307,61 @@ def test_plot_context_menu_ratio_and_fit_to_tab(synthetic_cv_runs):
     assert tab.canvas_host.size() == host_size
     tab.deleteLater()
     menu.deleteLater()
+    app.processEvents()
+
+
+def test_custom_canvas_ratio_dialog_and_menu_action(synthetic_cv_runs, monkeypatch):
+    app = QApplication.instance() or QApplication([])
+    dialog = CanvasRatioDialog(16.0 / 9.0)
+    assert dialog.ratio_spin.decimals() == 4
+    assert dialog.ratio_spin.singleStep() == pytest.approx(0.001)
+    assert dialog.ratio() == pytest.approx(16.0 / 9.0, abs=1e-4)
+    assert dialog.is_valid() and dialog._ok_button.isEnabled()
+
+    dialog.ratio_spin.setValue(1.5555)
+    assert dialog.ratio() == pytest.approx(1.5555)
+    assert dialog.is_valid()
+
+    reopened = CanvasRatioDialog(dialog.ratio())
+    assert reopened.ratio() == pytest.approx(1.5555)
+    reopened.deleteLater()
+    dialog.deleteLater()
+
+    dataset = Dataset(cv_runs=list(synthetic_cv_runs))
+    spec = PlotSpec("cv_overlay", [run.run_id for run in synthetic_cv_runs])
+    tab = PlotTab(spec, BUILTIN_PRESETS["daily"], dataset)
+
+    class FakeRatioDialog:
+        def __init__(self, ratio, parent=None):
+            self.initial_ratio = ratio
+
+        def exec(self):
+            return QDialog.Accepted
+
+        def ratio(self):
+            return 1.5555
+
+    monkeypatch.setattr(
+        "cvanalysis.ui.dialogs.canvas_ratio_dialog.CanvasRatioDialog",
+        FakeRatioDialog,
+    )
+    menu = tab._build_context_menu()
+    ratio_menu = next(action.menu() for action in menu.actions() if action.text() == "图片比例")
+    custom_action = next(action for action in ratio_menu.actions() if action.text() == "自定义...")
+    custom_action.trigger()
+    app.processEvents()
+
+    assert spec.overrides["axes_aspect"] == "auto"
+    width, height = tab.style.figure_size
+    assert width / height == pytest.approx(1.5555, rel=1e-6)
+    assert tab._fit_to_view
+
+    restored = PlotSpec.from_dict(spec.to_dict())
+    restored_style = BUILTIN_PRESETS["daily"].with_overrides(restored.overrides)
+    restored_width, restored_height = restored_style.figure_size
+    assert restored_width / restored_height == pytest.approx(1.5555, rel=1e-6)
+    menu.deleteLater()
+    tab.deleteLater()
     app.processEvents()
 
 

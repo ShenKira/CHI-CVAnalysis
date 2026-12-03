@@ -62,8 +62,14 @@ from cvanalysis.services.dataset_service import (
     fit_eis_runs,
     refresh_analysis,
 )
+from cvanalysis.plotting.collage import CollagePanel
+from cvanalysis.services.collage_layout_service import resolve_layout_panels
+from cvanalysis.services.collage_service import duplicate_basenames, load_collage_projects
 from cvanalysis.services.export_service import export_analysis_csv
 from cvanalysis.services.project_service import load_project, save_project as save_project_file
+from cvanalysis.ui.dialogs.collage_editor_dialog import CollageEditorDialog
+from cvanalysis.ui.dialogs.collage_entry_dialog import CollageEntryDialog
+from cvanalysis.ui.dialogs.collage_selection_dialog import CollageSelectionDialog
 from cvanalysis.ui.dialogs.dunn_basis import choose_dunn_basis
 from cvanalysis.services.settings_service import (
     BOTTOM_LAYOUT_VERSION,
@@ -142,6 +148,8 @@ class MainWindow(QMainWindow):
         self.import_thread: ImportThread | None = None
         self._progress: QProgressDialog | None = None
         self._plot_warning_box: QMessageBox | None = None
+        self._collage_progress: QProgressDialog | None = None
+        self._collage_editor = None
         self._redraw_timer = QTimer(self)
         self._redraw_timer.setSingleShot(True)
         self._redraw_timer.setInterval(80)
@@ -432,6 +440,9 @@ class MainWindow(QMainWindow):
         self.edit_alias_action = QAction("设置图例/别名...", self)
         self.edit_alias_action.setToolTip("为单个数据设置图例显示名称；留空恢复自动规则")
         self.edit_alias_action.triggered.connect(self._edit_legend_alias_for_selection)
+        self.collage_action = QAction("多项目拼图...", self)
+        self.collage_action.setToolTip("从多个 .cvproj 项目中选择图标签页，排成统一坐标框阵列")
+        self.collage_action.triggered.connect(self.open_collage)
         self.about_action = QAction("关于", self)
         self.about_action.triggered.connect(self.show_about)
 
@@ -545,6 +556,8 @@ class MainWindow(QMainWindow):
         tools_menu.addAction(self.quick_style_action)
         tools_menu.addAction(self.save_style_preset_action)
         tools_menu.addSeparator()
+        tools_menu.addAction(self.collage_action)
+        tools_menu.addSeparator()
         tools_menu.addAction(self.settings_action)
         tools_menu.addAction(self.preset_manager_action)
         tools_menu.addAction(self.edit_legend_action)
@@ -594,17 +607,8 @@ class MainWindow(QMainWindow):
                                      themes_path=self.settings_service.theme_path)
         if self.glass_manager.mode == "solid":
             return css
-        tokens = UiTokens.from_scale(self._ui_scale)
         return css + f"""
-            QComboBox[liquidControl="true"] {{ background: {theme_color('surface')};
-                border: 1px solid {theme_color('border_control')};
-                border-radius: {tokens.radius_md}px;
-                padding: 5px 28px 5px 9px; }}
-            QComboBox[liquidControl="true"]:hover {{ background: {theme_color('surface_alt')}; }}
-            QComboBox[liquidControl="true"]:focus {{ border: 2px solid {theme_color('focus')};
-                padding: 4px 27px 4px 8px; }}
-            QComboBox[liquidControl="true"]::drop-down {{ border: none; background: transparent; width: 25px; }}
-            QComboBox[liquidControl="true"]::down-arrow {{ image: none; width: 0px; height: 0px; }}
+            QComboBox[liquidControl="true"]:enabled:hover {{ background: {theme_color('surface_alt')}; }}
             QMenuBar[liquidGlassMenuBar="true"] {{ background: transparent; border: none; }}
             QToolBar[liquidDemoPanel="true"] {{ background: transparent; border: none; }}
             QPushButton[liquidGroupMember="true"], QToolButton[liquidGroupMember="true"],
@@ -636,7 +640,7 @@ class MainWindow(QMainWindow):
         buttons = self.dataset_dock.widget().findChildren(QAbstractButton, options=Qt.FindDirectChildrenOnly)
         self.button_groups.add(buttons)
         for index in (0, 1, 2, 3, 4):
-            page = self.analysis_panel.analysis_tabs.widget(index)
+            page = self.analysis_panel.analysis_page(index)
             buttons = [button for button in page.findChildren(QPushButton, options=Qt.FindDirectChildrenOnly)
                        if button.text() != "重置"]
             self.button_groups.add(buttons, orientation="vertical")
@@ -672,7 +676,8 @@ class MainWindow(QMainWindow):
         self.glass_manager.set_mode(mode)
         self.pointer_lights.animations = self.glass_manager.animations
         self.button_groups.animations = self.glass_manager.animations
-        self.pointer_lights.set_mode(mode)
+        self.analysis_panel.set_ui_scale(self._ui_scale)
+        self.pointer_lights.set_mode(mode, control_radius=UiTokens.from_scale(self._ui_scale).radius_control)
         self.button_groups.set_mode(mode)
         for surface in self.glass_manager.surfaces:
             if surface is not None:
@@ -2545,6 +2550,19 @@ class MainWindow(QMainWindow):
         except Exception:  # noqa: BLE001
             self.logger.exception("保存最近目录失败")
 
+    def _remember_collage_layout(self, path: str | Path) -> None:
+        """Track a layout file in the recent list used by the entry dialog."""
+        try:
+            text = str(Path(path))
+            app = self.settings_service.settings.setdefault("app", {})
+            recent = app.get("recent_collage_layouts")
+            values = [value for value in recent if isinstance(value, str)] if isinstance(recent, list) else []
+            app["recent_collage_layouts"] = [text, *[value for value in values if value != text]][:10]
+            app["last_collage_directory"] = str(Path(text).parent)
+            self.settings_service.save()
+        except Exception:  # noqa: BLE001
+            self.logger.exception("保存最近拼图排版失败")
+
     def close_project(self) -> bool:
         """Close the current project and return to an empty workspace."""
         if not self._project_has_content():
@@ -2597,6 +2615,167 @@ class MainWindow(QMainWindow):
         self._update_project_actions()
         self.statusBar().showMessage("项目已关闭")
 
+    def open_collage(self) -> None:
+        """Choose a saved layout or new projects, then open the collage editor."""
+        if self._background_busy():
+            QMessageBox.information(self, "任务进行中", "请等待当前后台任务结束后再创建拼图")
+            return
+        if self._collage_editor is not None and isValid(self._collage_editor):
+            self._collage_editor.show()
+            self._collage_editor.raise_()
+            self._collage_editor.activateWindow()
+            return
+        entry = CollageEntryDialog(self.settings_service, parent=self)
+        if entry.exec() != QDialog.Accepted:
+            return
+        layout_file = entry.layout_file()
+        paths = [str(path) for path in entry.project_paths()]
+        if not paths and (layout_file is None or not layout_file.panels):
+            return
+        duplicates = duplicate_basenames(paths)
+        if duplicates:
+            QMessageBox.critical(
+                self,
+                "不能打开同名项目",
+                "拼图限制不能同时打开同名文件：\n\n"
+                + "\n".join(duplicates)
+                + "\n\n请移除其中的同名文件后重试。",
+            )
+            return
+        if layout_file is not None:
+            self._remember_collage_layout(layout_file.path)
+        if paths:
+            self._remember_directory(Path(paths[0]))
+        analysis = AnalysisSettings(
+            **{
+                key: value
+                for key, value in self.active_analysis.items()
+                if key in AnalysisSettings.__dataclass_fields__
+            }
+        )
+        self._collage_progress = QProgressDialog("正在加载拼图项目...", None, 0, 0, self)
+        self._collage_progress.setWindowModality(Qt.WindowModal)
+        self._collage_progress.setMinimumDuration(0)
+        self._collage_progress.show()
+
+        def prepare():
+            return load_collage_projects(
+                paths,
+                fallback_settings=analysis,
+                user_presets=self._available_plot_presets(),
+                color_config=self.settings_service.color_config,
+                text_values=self.settings_service.resolve_text_preset(),
+            )
+
+        def apply(projects):
+            self._close_collage_progress()
+            for project in projects:
+                for message in project.warnings:
+                    self.logger.warning("拼图项目 %s：%s", project.name, message)
+            if layout_file is None:
+                editor = self._collage_editor_from_selection(projects)
+                if editor is None:
+                    return
+            else:
+                editor = self._collage_editor_from_layout(layout_file, projects)
+                if editor is None:
+                    return
+            editor.message.connect(self.statusBar().showMessage)
+            editor.warning_reported.connect(self._report_collage_warnings)
+            editor.layout_saved.connect(self._remember_collage_layout)
+            editor.finished.connect(lambda *_: self._clear_collage_editor(editor))
+            editor.destroyed.connect(lambda *_: self._clear_collage_editor(editor))
+            self._collage_editor = editor
+            editor.show()
+            editor.raise_()
+            editor.activateWindow()
+
+        def cleanup():
+            self._close_collage_progress()
+
+        self._run_task(prepare, apply, cleanup)
+
+    def _collage_editor_from_selection(self, projects) -> CollageEditorDialog | None:
+        """New layout: pick plot tabs from the freshly loaded projects."""
+        available = [project for project in projects if project.available]
+        if not available:
+            details = [
+                f"{project.name}：{project.error or '没有可用的图'}"
+                for project in projects
+            ]
+            QMessageBox.critical(
+                self,
+                "拼图项目加载失败",
+                "没有可用的项目或图：\n\n" + "\n".join(details[:10]),
+            )
+            return None
+        dialog = CollageSelectionDialog(
+            projects,
+            user_presets=self._available_plot_presets(),
+            color_config=self.settings_service.color_config,
+            text_values=self.settings_service.resolve_text_preset(),
+            parent=self,
+        )
+        if dialog.exec() != QDialog.Accepted:
+            return None
+        sources = dialog.selected_sources()
+        if not sources:
+            return None
+        return CollageEditorDialog([CollagePanel(source) for source in sources], parent=self)
+
+    def _collage_editor_from_layout(self, layout_file, projects) -> CollageEditorDialog | None:
+        """Saved layout: restore panels, blanks, numbering and page geometry."""
+        panels, baseline_index, warnings = resolve_layout_panels(
+            layout_file,
+            projects,
+            user_presets=self._available_plot_presets(),
+            color_config=self.settings_service.color_config,
+            text_values=self.settings_service.resolve_text_preset(),
+        )
+        if not panels:
+            QMessageBox.critical(
+                self,
+                "排版为空",
+                f"排版「{layout_file.path.name}」里没有任何面板，无法打开。",
+            )
+            return None
+        for message in warnings:
+            self.logger.warning("拼图排版：%s", message)
+        placeholders = sum(1 for panel in panels if panel.is_placeholder)
+        if placeholders:
+            self.statusBar().showMessage(
+                f"排版中有 {placeholders} 个面板缺失，已在原位置显示提示框",
+                8000,
+            )
+        return CollageEditorDialog(
+            panels,
+            layout=layout_file.layout,
+            layout_path=layout_file.path,
+            baseline_index=baseline_index,
+            initial_warnings=warnings,
+            export_settings=layout_file.export,
+            parent=self,
+        )
+
+    def _close_collage_progress(self) -> None:
+        progress = self._collage_progress
+        self._collage_progress = None
+        if progress is not None:
+            progress.close()
+            progress.deleteLater()
+
+    def _clear_collage_editor(self, editor) -> None:
+        if self._collage_editor is editor:
+            self._collage_editor = None
+
+    def _report_collage_warnings(self, messages) -> None:
+        messages = [str(message) for message in messages if str(message).strip()]
+        if not messages:
+            return
+        for message in messages:
+            self.logger.warning("拼图 · %s", message)
+        self._show_warning_popup("拼图", messages)
+
     def open_project(self) -> None:
         if self._background_busy():
             QMessageBox.information(self, "任务进行中", "请等待当前后台任务结束后再打开其他项目")
@@ -2643,7 +2822,7 @@ class MainWindow(QMainWindow):
                     self._project_active_preset = active
             if state.warnings:
                 self.logger.warning("项目加载警告: %s", "; ".join(state.warnings))
-                QMessageBox.warning(self, "项目加载警告", "\n".join(state.warnings[:10]))
+                self._show_warning_popup("项目加载警告", state.warnings)
             self.dataset = state.dataset
             self.dataset.path = Path(path)
             self.fits.clear()

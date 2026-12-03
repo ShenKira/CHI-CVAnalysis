@@ -3,6 +3,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from PySide6.QtGui import QColor
+
 from cvanalysis.appearance import (
     ThemeDefinition,
     get_theme,
@@ -16,6 +20,7 @@ from cvanalysis.ui.tokens import (
 )
 
 _CURRENT_THEME: ThemeDefinition | None = None
+_STEPPER_ICONS = (Path(__file__).resolve().parents[1] / "resources" / "stepper").as_posix()
 
 _QSS_TEMPLATE = """
 QMainWindow, QDialog {
@@ -70,7 +75,7 @@ QToolBar {
 QToolButton {
     padding: __BUTTON_PADDING__px __BUTTON_PADDING_X__px;
     min-height: __CONTROL_HEIGHT__px;
-    border-radius: __RADIUS_MD__px;
+    border-radius: __RADIUS_CONTROL__px;
     background: transparent;
 }
 QToolButton:hover {
@@ -90,7 +95,7 @@ QPushButton {
     background: __SURFACE__;
     color: __TEXT__;
     border: 1px solid __BORDER_CONTROL__;
-    border-radius: __RADIUS_MD__px;
+    border-radius: __RADIUS_CONTROL__px;
     padding: __BUTTON_PADDING__px __BUTTON_PADDING_X__px;
     font-weight: 600;
     min-height: __CONTROL_HEIGHT__px;
@@ -149,7 +154,7 @@ QPushButton:disabled {
 }
 QPushButton[themeRole="color-swatch"] {
     border: 1px solid __BORDER_CONTROL__;
-    border-radius: __RADIUS_SM__px;
+    border-radius: __RADIUS_COMPACT__px;
     padding: 2px;
     min-width: 0;
     min-height: 0;
@@ -161,7 +166,7 @@ QPushButton[themeRole="color-swatch"]:focus {
 QLineEdit, QDoubleSpinBox, QSpinBox, QComboBox {
     background: __SURFACE__;
     border: 1px solid __BORDER_CONTROL__;
-    border-radius: __RADIUS_SM__px;
+    border-radius: __RADIUS_CONTROL__px;
     padding: 5px 8px;
     min-height: __CONTROL_HEIGHT__px;
     selection-background-color: __SELECTION_BG__;
@@ -171,7 +176,7 @@ QLineEdit:focus, QDoubleSpinBox:focus, QSpinBox:focus, QComboBox:focus {
     border: 2px solid __FOCUS__;
     padding: 4px 7px;
 }
-QLineEdit:read-only {
+QLineEdit:read-only, QSpinBox:read-only, QDoubleSpinBox:read-only {
     background: __SURFACE_SUNKEN__;
     color: __TEXT_SECONDARY__;
 }
@@ -179,6 +184,63 @@ QLineEdit:disabled, QDoubleSpinBox:disabled, QSpinBox:disabled, QComboBox:disabl
     background: __SURFACE_SUNKEN__;
     color: __TEXT_DISABLED__;
     border-color: __BORDER_LIGHT__;
+}
+QSpinBox::up-button, QDoubleSpinBox::up-button,
+QSpinBox::down-button, QDoubleSpinBox::down-button {
+    subcontrol-origin: padding;
+    width: __STEPPER_WIDTH__px;
+    background: transparent;
+    border: 0;
+    border-left: 1px solid __BORDER_LIGHT__;
+}
+QSpinBox::up-button, QDoubleSpinBox::up-button {
+    subcontrol-position: top right;
+    border-top-right-radius: __STEPPER_RADIUS__px;
+}
+QSpinBox::down-button, QDoubleSpinBox::down-button {
+    subcontrol-position: bottom right;
+    border-top: 1px solid __BORDER_LIGHT__;
+    border-bottom-right-radius: __STEPPER_RADIUS__px;
+}
+QSpinBox::up-button:hover, QDoubleSpinBox::up-button:hover,
+QSpinBox::down-button:hover, QDoubleSpinBox::down-button:hover {
+    background: __SURFACE_ALT__;
+}
+QSpinBox::up-button:pressed, QDoubleSpinBox::up-button:pressed,
+QSpinBox::down-button:pressed, QDoubleSpinBox::down-button:pressed {
+    background: __SURFACE_SUNKEN__;
+}
+QSpinBox::up-button:off, QDoubleSpinBox::up-button:off,
+QSpinBox::down-button:off, QDoubleSpinBox::down-button:off,
+QSpinBox::up-button:disabled, QDoubleSpinBox::up-button:disabled,
+QSpinBox::down-button:disabled, QDoubleSpinBox::down-button:disabled {
+    background: transparent;
+}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow,
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QComboBox::down-arrow {
+    width: __STEPPER_ARROW_WIDTH__px;
+    height: __STEPPER_ARROW_HEIGHT__px;
+}
+QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {
+    image: url("__STEPPER_ICONS__/up-__STEPPER_TONE__.png");
+}
+QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QComboBox::down-arrow {
+    image: url("__STEPPER_ICONS__/down-__STEPPER_TONE__.png");
+}
+QSpinBox::up-arrow:off, QDoubleSpinBox::up-arrow:off,
+QSpinBox::up-arrow:disabled, QDoubleSpinBox::up-arrow:disabled {
+    image: url("__STEPPER_ICONS__/up-__STEPPER_TONE__-disabled.png");
+}
+QSpinBox::down-arrow:off, QDoubleSpinBox::down-arrow:off,
+QSpinBox::down-arrow:disabled, QDoubleSpinBox::down-arrow:disabled, QComboBox::down-arrow:disabled {
+    image: url("__STEPPER_ICONS__/down-__STEPPER_TONE__-disabled.png");
+}
+QComboBox::drop-down {
+    subcontrol-origin: padding;
+    subcontrol-position: right;
+    width: __COMBO_BUTTON_WIDTH__px;
+    border: 0;
+    background: transparent;
 }
 QComboBox QAbstractItemView {
     background: __SURFACE__;
@@ -194,7 +256,7 @@ QCheckBox, QRadioButton {
 QGroupBox {
     background: __SURFACE_ALT__;
     border: 1px solid __BORDER_LIGHT__;
-    border-radius: __RADIUS_LG__px;
+    border-radius: __RADIUS_GROUP__px;
     margin-top: 14px;
     padding: 10px 10px 8px 10px;
     font-weight: 600;
@@ -324,6 +386,10 @@ QTabBar::tab:selected {
     border: 1px solid __BORDER_LIGHT__;
     border-bottom: 2px solid __PRIMARY__;
     font-weight: 600;
+}
+QTabBar[compactTabs="true"]::tab {
+    padding-left: 6px;
+    padding-right: 6px;
 }
 QDockWidget {
     titlebar-close-icon: none;
@@ -486,6 +552,16 @@ def application_stylesheet(
         "__RADIUS_SM__": str(tokens.radius_sm),
         "__RADIUS_MD__": str(tokens.radius_md),
         "__RADIUS_LG__": str(tokens.radius_lg),
+        "__RADIUS_COMPACT__": str(tokens.radius_compact),
+        "__RADIUS_CONTROL__": str(tokens.radius_control),
+        "__RADIUS_GROUP__": str(tokens.radius_group),
+        "__STEPPER_WIDTH__": str(tokens.stepper_width - 1),  # The separator adds 1px.
+        "__STEPPER_RADIUS__": str(tokens.radius_control - 1),
+        "__STEPPER_ARROW_WIDTH__": str(tokens.scaled(12, minimum=10)),
+        "__STEPPER_ARROW_HEIGHT__": str(tokens.scaled(8, minimum=6)),
+        "__COMBO_BUTTON_WIDTH__": str(tokens.scaled(25, minimum=22)),
+        "__STEPPER_ICONS__": _STEPPER_ICONS,
+        "__STEPPER_TONE__": "light" if QColor(selected.color("surface")).lightness() < 128 else "dark",
         "__RADIUS_PILL__": str(
             max(14, (tokens.control_height + 2 * tokens.button_padding_y) // 2 + 1)
         ),

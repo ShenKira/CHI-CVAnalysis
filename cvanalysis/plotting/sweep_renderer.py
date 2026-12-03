@@ -497,7 +497,15 @@ def draw(figure, dataset, spec, style, *, color_config=None):
                 handles.append(line)
                 legend_labels.append(explicit)
         if handles:
-            ax.legend(handles, legend_labels)
+            ax.legend(
+                handles,
+                legend_labels,
+                loc=style.legend_location,
+                fontsize=style.legend_size,
+                frameon=style.legend_frame,
+                shadow=style.legend_shadow,
+                ncol=style.legend_columns,
+            )
     style.apply(figure)
     _finish(figure, style, spec)
     return warnings
